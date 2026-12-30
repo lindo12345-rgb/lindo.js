@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pronalaženje delova</title>
+<style>
+	html, body { margin: 0; height: 100%; font-family: sans-serif; }
+	body { display: flex; flex-direction: column; }
+	#bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; background: #eee; color: #000; }
+	button, select, input { font-size: 16px; padding: 8px; max-width: 100%; }
+	#model { flex: 1; min-height: 0; position: relative; }
+	#camera { position: fixed; left: 10px; bottom: 10px; width: 260px; z-index: 10; display: none; }
+	#camera video { width: 100%; }
+</style>
+</head>
+<body>
+
+<div id="bar">
+	<input type="file" id="file" multiple>
+	<button id="scan">Skeniraj QR</button>
+	<select id="parts"><option value="">Delovi…</option></select>
+</div>
+<div id="model"></div>
+<div id="camera"><video playsinline></video></div>
+
+<script src="https://cdn.jsdelivr.net/npm/online-3d-viewer@0.18.0/build/engine/o3dv.min.js"></script>
+<script type="module">
+import QrScanner from 'https://cdn.jsdelivr.net/npm/qr-scanner@1.4.2/qr-scanner.min.js';
+
+const button = document.getElementById( 'scan' );
+const list = document.getElementById( 'parts' );
+const box = document.getElementById( 'camera' );
+let loaded = false;
+let active = false;
+
+const embedded = new OV.EmbeddedViewer( document.getElementById( 'model' ), {
+	backgroundColor: new OV.RGBAColor( 255, 255, 255, 255 ),
+	onModelLoaded: () => {
+		loaded = true;
+		const names = new Set();
+		embedded.GetViewer().EnumerateMeshesAndLinesUserData( data => {
+			names.add( data.originalMeshInstance.mesh.GetName() );
+		} );
+		list.length = 1;
+		[ ...names ].sort().forEach( name => list.add( new Option( name, name ) ) );
+	}
+} );
+
+document.getElementById( 'file' ).onchange = event => {
+	if ( event.target.files.length === 0 ) return;
+	loaded = false;
+	embedded.LoadModelFromFileList( Array.from( event.target.files ) );
+};
+
+function findPart( code ) {
+
+	if ( ! loaded ) return alert( 'Prvo otvorite model.' );
+
+	const wanted = code.trim().toLowerCase();
+	const matches = data => {
+		const instance = data.originalMeshInstance;
+		return [ instance.mesh.GetName(), instance.node.GetName() ]
+			.some( name => name.trim().toLowerCase() === wanted );
+	};
+
+	const viewer = embedded.GetViewer();
+	viewer.SetMeshesHighlight( new OV.RGBColor( 255, 120, 0 ), matches );
+
+	const sphere = viewer.GetBoundingSphere( matches );
+	if ( ! sphere || ! ( sphere.radius > 0 ) ) return alert( 'Deo nije pronađen: ' + code );
+	viewer.FitSphereToWindow( sphere, true );
+
+}
+
+list.onchange = () => { if ( list.value ) findPart( list.value ); };
+
+const scanner = new QrScanner( box.querySelector( 'video' ), result => {
+	stop();
+	findPart( result.data );
+}, { preferredCamera: 'environment', returnDetailedScanResult: true } );
+
+function stop() {
+	active = false;
+	scanner.stop();
+	box.style.display = 'none';
+	button.textContent = 'Skeniraj QR';
+}
+
+button.onclick = async () => {
+	if ( active ) return stop();
+	active = true;
+	box.style.display = 'block';
+	button.textContent = 'Zatvori kameru';
+	try {
+		await scanner.start();
+	} catch ( error ) {
+		stop();
+		alert( 'Kamera nije dostupna: ' + error );
+	}
+};
+
+window.addEventListener( 'resize', () => embedded.Resize() );
+</script>
+</body>
+</html>
