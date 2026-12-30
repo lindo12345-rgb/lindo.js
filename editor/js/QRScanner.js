@@ -4,12 +4,19 @@ export function QRScanner( editor ) {
 
 	const button = document.createElement( 'button' );
 	button.textContent = 'Skeniraj QR';
-	button.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:1000;padding:10px';
+	button.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:10000;padding:14px';
+
+	const box = document.createElement( 'div' );
+	box.style.cssText = 'position:fixed;left:10px;bottom:70px;width:260px;z-index:10000;display:none';
 
 	const video = document.createElement( 'video' );
-	video.style.cssText = 'position:fixed;left:10px;bottom:60px;width:260px;z-index:1000;display:none';
+	video.style.width = '100%';
+	video.playsInline = true;
 
-	document.body.append( video, button );
+	box.append( video );
+	document.body.append( box, button );
+
+	let active = false;
 
 	const scanner = new QrScanner( video, result => {
 
@@ -36,16 +43,20 @@ export function QRScanner( editor ) {
 
 	function stop() {
 
+		active = false;
 		scanner.stop();
-		video.style.display = 'none';
+		box.style.display = 'none';
+		button.textContent = 'Skeniraj QR';
 
 	}
 
 	button.onclick = async () => {
 
-		if ( video.style.display === 'block' ) return stop();
+		if ( active ) return stop();
 
-		video.style.display = 'block';
+		active = true;
+		box.style.display = 'block';
+		button.textContent = 'Zatvori kameru';
 
 		try {
 
