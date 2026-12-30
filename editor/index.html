@@ -61,6 +61,7 @@
 			import * as THREE from 'three';
 
 			import { Editor } from './js/Editor.js';
+			import { QRScanner } from './js/QRScanner.js';
 			import { Viewport } from './js/Viewport.js';
 			import { Toolbar } from './js/Toolbar.js';
 			import { Script } from './js/Script.js';
@@ -79,6 +80,7 @@
 			//
 
 			const editor = new Editor();
+			QRScanner( editor );
 
 			window.editor = editor; // Expose editor to Console
 			window.THREE = THREE; // Expose THREE to APP Scripts and Console
